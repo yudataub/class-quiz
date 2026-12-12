@@ -239,8 +239,10 @@ function duoBar(q, mode) {
 }
 
 function whoHtml(answeredMode) {
-  const w = Array.isArray(L.who) ? L.who : [];
+  const w = Array.isArray(L.who) ? L.who.slice() : [];
   if (!w.length) return "";
+  // 👥 שניים במחשב: בשורה העליונה כל אחד בצד שבו הוא יושב – השני (ימין, 7890) לפניו, כי הדף מימין לשמאל (13.12, בקשת המשתמש)
+  if (DUO()) { const i = w.findIndex((x, j) => j + 1 < w.length && x[0] === L.p1 && w[j + 1][0] === L.p2); if (i >= 0) w.splice(i, 2, w[i + 1], w[i]); }
   const n = w.filter(x => x[1]).length;
   return `<span class="c n">${answeredMode ? `ענו ${n} מתוך ${w.length}` : `מחוברים: ${w.length}`}</span>` +
     w.map(x => `<span class="c${answeredMode && x[1] ? " ok" : ""}">${answeredMode ? `<i class="mk">${x[1] ? "✓" : "…"}</i>` : ""}${esc(x[0])}</span>`).join("");
