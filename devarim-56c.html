@@ -13,6 +13,10 @@
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; }
   body { font-family:Heebo,"Segoe UI",Arial,sans-serif; background:linear-gradient(160deg,var(--c1),#0f2747); color:#fff; overflow:hidden; }
+  #bg { position:fixed; inset:0; background:center/cover no-repeat; opacity:0; transition:opacity .9s; pointer-events:none; }
+  #bg::after { content:""; position:absolute; inset:0; background:linear-gradient(160deg,rgba(5,15,35,.62),rgba(5,15,35,.80)); }
+  #bg.on { opacity:1; }
+  body.hasbg .q, body.hasbg .big, body.hasbg .wait, body.hasbg h1 { text-shadow:0 2px 10px rgba(0,0,0,.6); }
   #top { position:fixed; top:0; left:0; right:0; display:flex; align-items:center; gap:12px; padding:10px 18px; background:rgba(0,0,0,.25); font-size:18px; z-index:2; }
   #top .t { font-weight:800; }
   #top .chip { background:var(--c2); color:#1b2333; border-radius:20px; padding:3px 12px; font-weight:700; font-size:15px; }
@@ -49,6 +53,12 @@
   @keyframes praiseIn { from { transform:scale(.3) rotate(-6deg); opacity:0; } to { transform:none; opacity:1; } }
   .note { font-size:clamp(18px,2vw,26px); font-weight:700; line-height:1.5; }
   .note.ok { color:#86efac; } .note.bad { color:#fdba74; }
+  .duo { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
+  .duo .d { background:#fff; color:var(--ink); border:4px solid transparent; border-radius:16px; padding:8px 18px; font-size:clamp(16px,1.9vw,25px); font-weight:800; }
+  .duo .d.ok { border-color:var(--ok); background:#dcfce7; }
+  .duo .d.bad { border-color:var(--bad); background:#fee2e2; }
+  .duo kbd { display:inline-block; direction:ltr; background:var(--ink); color:#fff; border-radius:8px; padding:0 10px; margin:0 4px; font-family:inherit; }
+  .opt .kb { flex:none; direction:ltr; font-size:.72em; font-weight:800; background:#e5e7eb; border-radius:8px; padding:2px 8px; white-space:nowrap; }
   .box { width:min(1100px,100%); background:#fff; color:var(--ink); border-radius:18px; padding:18px 24px; font-size:clamp(18px,2.1vw,28px); line-height:1.6; text-align:right; }
   .box.m { background:#fff7e0; border-inline-start:8px solid var(--c2); }
   .box h3 { margin:0 0 6px; font-size:.85em; color:var(--c1); }
@@ -154,7 +164,7 @@
 </style>
 <meta property="og:title" content="הַבְּרָכוֹת וְהַקְּלָלוֹת – חידון כיתתי">
 <meta property="og:description" content="הַבְּרָכוֹת וְהַקְּלָלוֹת – חידון כיתתי">
-<meta property="og:image" content="https://www.kol-toda.co.il/kol-toda-og/og/sr-class-quiz-devarim-56c.jpg">
+<meta property="og:image" content="https://www.kol-toda.co.il/class-quiz/og/sr-class-quiz-devarim-56c.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:url" content="https://www.kol-toda.co.il/class-quiz/devarim-56c.html">
@@ -165,6 +175,7 @@
 <script async src="https://www.kol-toda.co.il/a.js"></script>
 </head>
 <body>
+<div id="bg"></div>
 <div id="top"><span class="t" id="tt"></span><span class="chip hidden" id="chip"></span><span class="grow"></span><span id="prog"></span><button id="snd" title="צְלִילִים">🔊</button></div>
 <div id="map"></div><div id="ms"></div>
 <div id="who" class="hidden"></div>
@@ -186,6 +197,10 @@ if (WEB && !/^[0-9a-f]{16}$/.test(webId)) newId();
 let failNote = false, SOLO = null;   // SOLO – תרגול לבד, ראו soloRender
 let STUDENT = !!W || (WEB && !!webName);
 let pg = 0, locked = STUDENT || WEB, L = {}, mine = {}, run = "", lastHtml = "";
+// 👥 שניים במחשב (12.12.2026, תוכנה 61): התוכנה שולחת live.p1 / live.p2 = שמות שני התלמידים. הימני (p1) עונה במקשים 1 2 3 4,
+// השמאלי (p2) במקשים 7 8 9 0. עונים רק במקלדת, והבחירה לא מסומנת על המסך (השני לא רואה) – רק "ענה". mine2 = התשובות של השני.
+let mine2 = {};
+const DUO = () => !!(W && L.p2);
 if (locked) document.body.classList.add("lock");
 const $ = id => document.getElementById(id);
 // שעון לשאלה: sec בשאלה או בחידון. מתחיל כשהמכשיר מגיע לעמוד התשובות של השאלה (המורה מדפדף לכולם יחד).
@@ -208,8 +223,20 @@ const cntRev = q => !!(L.cnt && L.cnt[q] != null);
 // בדפדוף חופשי התלמיד יכול לדפדף לבד – ואז מחכים לחשיפה, כדי שלא יציץ בתשובה ויחזור לענות.
 const revealed = q => cntRev(q) || locked;
 const where = p => p <= 0 ? { cover: true } : p >= PAGES - 1 ? { end: true } : PEER && p === PAGES - 2 ? { peer: true } : { q: Math.floor((p - 1) / 4), s: (p - 1) % 4 };
-function loadMine() { try { mine = JSON.parse(localStorage.getItem("cq:" + CQ.id + ":" + run) || "{}") || {}; } catch (e) { mine = {}; } }
-function saveMine() { try { localStorage.setItem("cq:" + CQ.id + ":" + run, JSON.stringify(mine)); } catch (e) {} }
+function loadMine() { try { mine = JSON.parse(localStorage.getItem("cq:" + CQ.id + ":" + run) || "{}") || {}; } catch (e) { mine = {}; }
+  try { mine2 = JSON.parse(localStorage.getItem("cq:" + CQ.id + ":" + run + ":2") || "{}") || {}; } catch (e) { mine2 = {}; } }
+function saveMine() { try { localStorage.setItem("cq:" + CQ.id + ":" + run, JSON.stringify(mine)); localStorage.setItem("cq:" + CQ.id + ":" + run + ":2", JSON.stringify(mine2)); } catch (e) {} }
+// שורת שני השחקנים. mode: "keys" (פתיחה: מי עונה באילו מקשים) / "ans" (מי כבר ענה) / "res" (מי צדק) / "end" (כמה נכונות לכל אחד)
+function duoBar(q, mode) {
+  const nm = [L.p1 || "יָמִין", L.p2 || "שְׂמֹאל"], M = [mine, mine2], keys = ["1 2 3 4", "7 8 9 0"];
+  return `<div class="duo">` + [0, 1].map(i => {
+    const a = q >= 0 ? M[i][q] : null; let c = "d", t = "";
+    if (mode === "ans") { if (a != null) c += " ok"; t = a != null ? " ✓ עָנָה" : q >= 0 && timeUp(q) ? " ⏰ הַזְּמַן נִגְמַר" : " …"; }
+    else if (mode === "res") { const ok = a === CQ.qs[q].c; c += a == null ? "" : ok ? " ok" : " bad"; t = a == null ? " – לֹא עָנָה" : ok ? " ✔ צָדַק" : " ✘ טָעָה"; }
+    else if (mode === "end") t = ": " + CQ.qs.filter((Q, j) => M[i][j] === Q.c).length + " מִתּוֹךְ " + N + " 💛";
+    return `<span class="${c}">${esc(nm[i])}${mode === "ans" || mode === "keys" ? `<kbd>${keys[i]}</kbd>` : ""}${t}</span>`;
+  }).join("") + `</div>`;
+}
 
 function whoHtml(answeredMode) {
   const w = Array.isArray(L.who) ? L.who : [];
@@ -222,10 +249,11 @@ function optsHtml(q, mode) {   // mode: "ans" (אפשר לענות) / "res" (ת�
   const Q = CQ.qs[q], cnt = (L.cnt || {})[q], tot = cnt ? cnt.reduce((a, b) => a + (+b || 0), 0) : 0;
   return `<div class="opts${mode === "ans" ? " ans" : ""}">` + Q.o.map((o, k) => {
     let c = "opt";
-    if (mode === "res") c += k === Q.c ? " right" : mine[q] === k ? " wrong" : " dim";
-    else if (mine[q] === k) c += " mine";
+    const duo = DUO();
+    if (mode === "res") c += k === Q.c ? " right" : mine[q] === k || (duo && mine2[q] === k) ? " wrong" : " dim";
+    else if (!duo && mine[q] === k) c += " mine";
     const pc = mode === "res" && cnt ? Math.round((+cnt[k] || 0) * 100 / (tot || 1)) : -1;
-    return `<button class="${c}" data-k="${k}">${pc >= 0 ? `<span class="fill" style="width:${pc}%"></span>` : ""}<span class="l">${LET[k]}</span><span class="tx">${esc(o)}${mode === "res" && k === Q.c ? " ✔" : ""}</span>${pc >= 0 ? `<span class="pc">${pc}%</span>` : ""}</button>`;
+    return `<button class="${c}" data-k="${k}">${pc >= 0 ? `<span class="fill" style="width:${pc}%"></span>` : ""}<span class="l">${LET[k]}</span><span class="tx">${esc(o)}${mode === "res" && k === Q.c ? " ✔" : ""}</span>${mode === "ans" && duo && k < 4 ? `<span class="kb">${"1234"[k]} · ${"7890"[k]}</span>` : ""}${pc >= 0 ? `<span class="pc">${pc}%</span>` : ""}</button>`;
   }).join("") + `</div>`;
 }
 // שמות השלבים: עם דף לימוד – לימוד, שאלה, תוצאות, הסבר; בלי – כמו בגרסה 28.
@@ -393,8 +421,43 @@ function classMap() {
   $("map").innerHTML = mapHtml(cur, st, pct, left);
   milestone("class", pct);
 }
+// מ-2.12.2026: תמונות רקע מהמצגת של השיעור. CQ.bg = { cover, end, peer } ובשאלה Q.bg (נתיב יחסי, כמו sod).
+// מי רואה: המורה/המקרן תמיד. תלמיד – לפי live.bg מהלוח: חסר או 1 = כולם, 0 = אף אחד,
+// [מזהים] = רק התלמידים האלה ("רק מי שמקשיב"). המזהה: live.me (התוכנה, כשתעביר אותו) או webId (דפדפן עם ?class=).
+function bgOk() {
+  if (!STUDENT || SOLO) return true;
+  const b = L.bg;
+  if (b == null || b === 1 || b === true) return true;
+  if (Array.isArray(b)) { const me = L.me || webId; return !!me && b.includes(me); }
+  return false;
+}
+function bgFor(p) {
+  const B = CQ.bg || {}, w = where(p);
+  if (w.cover) return B.cover || "";
+  if (w.end) return B.end || B.cover || "";
+  if (w.peer) return B.peer || B.cover || "";
+  return (CQ.qs[w.q] && CQ.qs[w.q].bg) || B.cover || "";
+}
+let bgCur = "", bgPre = "";
+function bgApply(src) {
+  const el = $("bg"), u = bgOk() ? src : "";
+  if (u === bgCur) return;
+  bgCur = u;
+  if (!u) { el.classList.remove("on"); document.body.classList.remove("hasbg"); return; }
+  const im = new Image();
+  im.onload = () => { if (bgCur !== u) return; el.style.backgroundImage = `url("${u}")`; el.classList.add("on"); document.body.classList.add("hasbg"); };
+  im.src = u;
+}
+function bgSync() {
+  if (!CQ.bg && !CQ.qs.some(Q => Q.bg)) return;
+  const p = SOLO ? (SOLO.q >= N ? PAGES - 1 : 1 + 4 * SOLO.q) : pg;
+  bgApply(bgFor(p));
+  const nx = bgFor(Math.min(p + 4, PAGES - 1));   // טוען מראש את התמונה של השאלה הבאה
+  if (nx && nx !== bgPre && bgOk()) { bgPre = nx; new Image().src = nx; }
+}
 function render() {
   sndIcon();
+  bgSync();
   if (SOLO) return soloRender();
   const w = where(pg);
   if (w.s !== 2) sndPg = -1;
@@ -402,7 +465,7 @@ function render() {
   $("chip").classList.toggle("hidden", !("q" in w));
   if (w.cover) {
     h = `<div class="cover"><div class="sub">🎯 ${esc(CQ.sub)}</div><h1>${esc(CQ.title)}</h1>${CQ.pesukim && Array.isArray(CQ.pesukim.p) ? `<div class="cps"><div class="src">📖 הַפְּסוּקִים שֶׁל הַשִּׁעוּר${CQ.pesukim.src ? " – " + esc(CQ.pesukim.src) : ""}</div>${CQ.pesukim.p.map(x => `<span class="pn">(${esc(x[0])})</span>${esc(x[1])}`).join(" ")}</div>` : `<div class="verse">${esc(CQ.verse || "")}</div>`}</div>
-      <div class="big">${esc(CQ.intro || N + " שְׁאֵלוֹת")}</div><div class="wait">הַחִידוֹן יַתְחִיל בְּעוֹד רֶגַע…</div>`;
+      <div class="big">${esc(CQ.intro || N + " שְׁאֵלוֹת")}</div><div class="wait">הַחִידוֹן יַתְחִיל בְּעוֹד רֶגַע…</div>${DUO() ? duoBar(-1, "keys") : ""}`;
     who = whoHtml(false);
     $("prog").textContent = "";
   } else if (w.peer) {
@@ -412,7 +475,7 @@ function render() {
     const S = L.sum || {}, right = CQ.qs.filter((Q, i) => mine[i] === Q.c).length, ans = Object.keys(mine).length;
     h = `<div class="big">🏁 סִיּוּם הַחִידוֹן</div>` +
       (S.p != null ? `<div class="pct">${+S.p}%</div><div class="note">תְּשׁוּבוֹת נְכוֹנוֹת שֶׁל כָּל הַכִּתָּה</div>` : "") +
-      (STUDENT && ans ? `<div class="me">עָנִיתָ נָכוֹן עַל ${right} מִתּוֹךְ ${N} 💛</div>` : "");
+      (STUDENT && DUO() ? duoBar(-1, "end") : STUDENT && ans ? `<div class="me">עָנִיתָ נָכוֹן עַל ${right} מִתּוֹךְ ${N} 💛</div>` : "");
     const pod = Array.isArray(S.pod) ? S.pod : [];
     if (CQ.pod && pod.length) h += `<div class="pod">${[1, 0, 2].filter(i => pod[i]).map(i => `<div class="p${i + 1}">${["🥇", "🥈", "🥉"][i]}<br>${esc(pod[i][0])}<small>${+pod[i][1]} מִתּוֹךְ ${N}</small></div>`).join("")}</div>`;
     if (Array.isArray(S.aw) && S.aw.length) h += `<div class="aw">${S.aw.map(a => `<div>${esc(a[0])} <b>${esc(a[1])}</b>${a[2] ? `<small>${esc(a[2])}</small>` : ""}</div>`).join("")}</div>`;
@@ -436,6 +499,7 @@ function render() {
       // שורת הודעה אחת בלבד, בגובה קבוע: שורה נוספת ("לחצו שוב") הזיזה את התשובות 30px מתחת לעכבר (30.11.2026)
       if (STUDENT && failNote) h += `<div class="note bad">⚠ הַשְּׁלִיחָה נִכְשְׁלָה – נַסּוּ שׁוּב</div>`;
       else if (STUDENT && againNote && !up) h += `<div class="note bad">👆 הַלְּחִיצָה לֹא נִקְלְטָה – לַחֲצוּ שׁוּב עַל הַתְּשׁוּבָה</div>`;
+      else if (STUDENT && DUO()) h += duoBar(w.q, "ans");
       else if (STUDENT) h += `<div class="note">${up ? (mine[w.q] != null ? "⏰ הַזְּמַן נִגְמַר – הַתְּשׁוּבָה שֶׁלְּךָ נִשְׁלְחָה" : "⏰ הַזְּמַן נִגְמַר – לֹא הִסְפַּקְתָּ לַעֲנוֹת") : mine[w.q] != null ? `✓ הַתְּשׁוּבָה נִשְׁלְחָה – אֶפְשָׁר לְשַׁנּוֹת עַד ${secOf(w.q) ? "שֶׁהַזְּמַן נִגְמָר" : "שֶׁהַמּוֹרֶה יַחְשֹׂף"}` : "בַּחֲרוּ תְּשׁוּבָה"}</div>`;
       who = whoHtml(true);
     }
@@ -447,7 +511,8 @@ function render() {
       if (tot) { const ok = Math.round((+cnt[Q.c] || 0) * 100 / tot); h += `<div class="big">✔ ${ok}% עָנוּ נָכוֹן · ✘ ${100 - ok}% טָעוּ</div>`; }
       const tp = Array.isArray(L.top) && +L.top[0] === w.q && Array.isArray(L.top[1]) ? L.top[1].slice(0, 3) : [];   // 21.11.2026: מי ענה נכון ראשון, שני ושלישי (הלוח שולח רק כשהמורה בחר)
       if (tp.length) h += `<div class="top3"><div class="tl">⚡ עָנוּ נָכוֹן רִאשׁוֹנִים</div>${tp.map((n, i) => `<div class="t t${i + 1}">${["🥇", "🥈", "🥉"][i]} ${esc(n)}</div>`).join("")}</div>`;
-      if (STUDENT) h += mine[w.q] == null ? `<div class="note">לֹא עָנִיתָ עַל הַשְּׁאֵלָה הַזֹּאת</div>` : mine[w.q] === Q.c ? `<div class="note ok">✔ צָדַקְתָּ! כׇּל הַכָּבוֹד</div>` : `<div class="note bad">✘ לֹא הַפַּעַם – הַתְּשׁוּבָה הַנְּכוֹנָה בַּיָּרֹק</div>`;
+      if (STUDENT && DUO()) h += duoBar(w.q, "res");
+      else if (STUDENT) h += mine[w.q] == null ? `<div class="note">לֹא עָנִיתָ עַל הַשְּׁאֵלָה הַזֹּאת</div>` : mine[w.q] === Q.c ? `<div class="note ok">✔ צָדַקְתָּ! כׇּל הַכָּבוֹד</div>` : `<div class="note bad">✘ לֹא הַפַּעַם – הַתְּשׁוּבָה הַנְּכוֹנָה בַּיָּרֹק</div>`;
     }
     if (w.s === 3) {
       h += `<div class="opts"><div class="opt right"><span class="l">${LET[Q.c]}</span><span class="tx">${esc(Q.o[Q.c])} ✔</span></div></div>` +
@@ -468,6 +533,7 @@ function render() {
 }
 $("stage").addEventListener("click", e => {
   const b = e.target.closest(".ans .opt"), w = where(pg);
+  if (DUO() && !SOLO) return;                    // שניים במחשב: עונים רק במקלדת (לחיצה בעכבר – לא יודעים של מי)
   if (SOLO || !b || !STUDENT || w.s !== 1 || cntRev(w.q) || timeUp(w.q)) return;
   if (!W && !run) return;                       // בלי התוכנה: עוד לא הגיעו הנתונים מהכיתה
   const k = +b.dataset.k;
@@ -644,6 +710,20 @@ document.addEventListener("keydown", e => {
   if (["ArrowLeft", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(pg + 1); }
   if (["ArrowRight", "PageUp"].includes(e.key)) { e.preventDefault(); go(pg - 1); }
 });
+// 👥 שניים במחשב: 1 2 3 4 = התלמיד הימני, 7 8 9 0 = השמאלי. אפשר לשנות תשובה עד החשיפה / סוף הזמן, כמו בלחיצה.
+document.addEventListener("keydown", e => {
+  if (!DUO() || SOLO || e.repeat || e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const i1 = "1234".indexOf(e.key), i2 = "7890".indexOf(e.key);
+  if (e.key.length !== 1 || (i1 < 0 && i2 < 0)) return;
+  const w = where(pg);
+  if (w.q == null || w.s !== 1 || cntRev(w.q) || timeUp(w.q)) return;
+  const k = i1 >= 0 ? i1 : i2, p = i1 >= 0 ? 1 : 2;
+  if (k >= CQ.qs[w.q].o.length) return;
+  e.preventDefault();
+  if (Date.now() - pgAt < 500) return;         // מקש שכוון לעמוד הקודם
+  (p === 2 ? mine2 : mine)[w.q] = k; saveMine(); sfx("pop"); render();
+  try { W.postMessage(JSON.stringify({ kk: "cq", id: CQ.id, q: w.q, a: k, p })); } catch (x) {}
+});
 window.KolBook = { n: PAGES, cur: () => pg, go, lock: b => { locked = !!b; document.body.classList.toggle("lock", locked); }, locked: () => locked };
 window.KolQuiz = {
   live(d) {
@@ -654,12 +734,13 @@ window.KolQuiz = {
       run = r; loadMine();
       if (early) { Object.assign(mine, early); saveMine(); }
     }
+    if (d.me == null && L.me) d.me = L.me;   // עדכון שלא דרך התוכנה (?class= בקישור המוצמד) – לא שוכחים מי אני
     L = d; render();
   }
 };
 // בתוך הלוח של המורה (תצוגה מקדימה / מקרן): מודיעים מה התשובות הנכונות, ומקבלים עמוד ונתונים חיים.
 if (window.parent !== window) {
-  const hello = () => { try { window.parent.postMessage({ kolCQ: { id: CQ.id, t: CQ.title, N, c: CQ.qs.map(Q => Q.c), pod: !!CQ.pod, pr: PEER ? 1 : 0, lb: LB(CQ.qs[0] || {}), sec: CQ.qs.map((Q, i) => secOf(i)) } }, "*"); } catch (e) {} };
+  const hello = () => { try { window.parent.postMessage({ kolCQ: { id: CQ.id, t: CQ.title, N, c: CQ.qs.map(Q => Q.c), pod: !!CQ.pod, pr: PEER ? 1 : 0, lb: LB(CQ.qs[0] || {}), sec: CQ.qs.map((Q, i) => secOf(i)), bg: CQ.bg || CQ.qs.some(Q => Q.bg) ? 1 : 0 } }, "*"); } catch (e) {} };
   hello(); setTimeout(hello, 1500);
   addEventListener("message", e => {
     const d = e.data && e.data.kolCQ;
