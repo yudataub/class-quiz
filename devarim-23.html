@@ -57,6 +57,8 @@
   .duo .d { direction:rtl; background:#fff; color:var(--ink); border:4px solid transparent; border-radius:16px; padding:8px 18px; font-size:clamp(16px,1.9vw,25px); font-weight:800; }
   .duo .d.ok { border-color:var(--ok); background:#dcfce7; }
   .duo .d.bad { border-color:var(--bad); background:#fee2e2; }
+  .duo .d.flash { animation:duoFlash .35s ease-in-out 3; }
+  @keyframes duoFlash { 50% { background:#fecaca; border-color:var(--bad); transform:scale(1.08); } }
   .duo kbd { display:inline-block; direction:ltr; background:var(--ink); color:#fff; border-radius:8px; padding:0 10px; margin:0 4px; font-family:inherit; }
   .opt .kb { flex:none; direction:ltr; font-size:.72em; font-weight:800; background:#e5e7eb; border-radius:8px; padding:2px 8px; white-space:nowrap; }
   .box { width:min(1100px,100%); background:#fff; color:var(--ink); border-radius:18px; padding:18px 24px; font-size:clamp(18px,2.1vw,28px); line-height:1.6; text-align:right; }
@@ -718,8 +720,15 @@ document.addEventListener("keydown", e => {
   const i1 = "1234".indexOf(e.key), i2 = "7890".indexOf(e.key);
   if (e.key.length !== 1 || (i1 < 0 && i2 < 0)) return;
   const w = where(pg);
-  if (w.q == null || w.s !== 1 || cntRev(w.q) || timeUp(w.q)) return;
   const k = i1 >= 0 ? i1 : i2, p = i1 >= 0 ? 1 : 2;
+  // אחרי סוף הזמן המקש לא נקלט – "הזמן נגמר" של אותו תלמיד מהבהב, שלא ייראה כאילו המקלדת לא עובדת (13.12.2026)
+  if (w.q != null && w.s === 1 && !cntRev(w.q) && timeUp(w.q)) {
+    e.preventDefault();
+    const el = document.querySelectorAll(".duo .d")[p - 1];
+    if (el) { el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+    return;
+  }
+  if (w.q == null || w.s !== 1 || cntRev(w.q)) return;
   if (k >= CQ.qs[w.q].o.length) return;
   e.preventDefault();
   if (Date.now() - pgAt < 500) return;         // מקש שכוון לעמוד הקודם
