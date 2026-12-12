@@ -53,8 +53,8 @@
   @keyframes praiseIn { from { transform:scale(.3) rotate(-6deg); opacity:0; } to { transform:none; opacity:1; } }
   .note { font-size:clamp(18px,2vw,26px); font-weight:700; line-height:1.5; }
   .note.ok { color:#86efac; } .note.bad { color:#fdba74; }
-  .duo { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; }
-  .duo .d { background:#fff; color:var(--ink); border:4px solid transparent; border-radius:16px; padding:8px 18px; font-size:clamp(16px,1.9vw,25px); font-weight:800; }
+  .duo { display:flex; gap:14px; justify-content:center; flex-wrap:wrap; direction:ltr; }
+  .duo .d { direction:rtl; background:#fff; color:var(--ink); border:4px solid transparent; border-radius:16px; padding:8px 18px; font-size:clamp(16px,1.9vw,25px); font-weight:800; }
   .duo .d.ok { border-color:var(--ok); background:#dcfce7; }
   .duo .d.bad { border-color:var(--bad); background:#fee2e2; }
   .duo kbd { display:inline-block; direction:ltr; background:var(--ink); color:#fff; border-radius:8px; padding:0 10px; margin:0 4px; font-family:inherit; }
@@ -197,8 +197,8 @@ if (WEB && !/^[0-9a-f]{16}$/.test(webId)) newId();
 let failNote = false, SOLO = null;   // SOLO – תרגול לבד, ראו soloRender
 let STUDENT = !!W || (WEB && !!webName);
 let pg = 0, locked = STUDENT || WEB, L = {}, mine = {}, run = "", lastHtml = "";
-// 👥 שניים במחשב (12.12.2026, תוכנה 61): התוכנה שולחת live.p1 / live.p2 = שמות שני התלמידים. הימני (p1) עונה במקשים 1 2 3 4,
-// השמאלי (p2) במקשים 7 8 9 0. עונים רק במקלדת, והבחירה לא מסומנת על המסך (השני לא רואה) – רק "ענה". mine2 = התשובות של השני.
+// 👥 שניים במחשב (12.12.2026, תוכנה 61): התוכנה שולחת live.p1 / live.p2 = שמות שני התלמידים. השמאלי (p1, קרוב ל-1 2 3 4 במקלדת) עונה במקשים 1 2 3 4,
+// הימני (p2) במקשים 7 8 9 0 (הפוך עד 13.12, תיקון המשתמש). הסרגל מוצג משמאל לימין: p1 בשמאל. עונים רק במקלדת, והבחירה לא מסומנת על המסך (השני לא רואה) – רק "ענה". mine2 = התשובות של השני.
 let mine2 = {};
 const DUO = () => !!(W && L.p2);
 if (locked) document.body.classList.add("lock");
@@ -228,7 +228,7 @@ function loadMine() { try { mine = JSON.parse(localStorage.getItem("cq:" + CQ.id
 function saveMine() { try { localStorage.setItem("cq:" + CQ.id + ":" + run, JSON.stringify(mine)); localStorage.setItem("cq:" + CQ.id + ":" + run + ":2", JSON.stringify(mine2)); } catch (e) {} }
 // שורת שני השחקנים. mode: "keys" (פתיחה: מי עונה באילו מקשים) / "ans" (מי כבר ענה) / "res" (מי צדק) / "end" (כמה נכונות לכל אחד)
 function duoBar(q, mode) {
-  const nm = [L.p1 || "יָמִין", L.p2 || "שְׂמֹאל"], M = [mine, mine2], keys = ["1 2 3 4", "7 8 9 0"];
+  const nm = [L.p1 || "שְׂמֹאל", L.p2 || "יָמִין"], M = [mine, mine2], keys = ["1 2 3 4", "7 8 9 0"];
   return `<div class="duo">` + [0, 1].map(i => {
     const a = q >= 0 ? M[i][q] : null; let c = "d", t = "";
     if (mode === "ans") { if (a != null) c += " ok"; t = a != null ? " ✓ עָנָה" : q >= 0 && timeUp(q) ? " ⏰ הַזְּמַן נִגְמַר" : " …"; }
@@ -710,7 +710,7 @@ document.addEventListener("keydown", e => {
   if (["ArrowLeft", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(pg + 1); }
   if (["ArrowRight", "PageUp"].includes(e.key)) { e.preventDefault(); go(pg - 1); }
 });
-// 👥 שניים במחשב: 1 2 3 4 = התלמיד הימני, 7 8 9 0 = השמאלי. אפשר לשנות תשובה עד החשיפה / סוף הזמן, כמו בלחיצה.
+// 👥 שניים במחשב: 1 2 3 4 = התלמיד השמאלי, 7 8 9 0 = הימני. אפשר לשנות תשובה עד החשיפה / סוף הזמן, כמו בלחיצה.
 document.addEventListener("keydown", e => {
   if (!DUO() || SOLO || e.repeat || e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   const i1 = "1234".indexOf(e.key), i2 = "7890".indexOf(e.key);
