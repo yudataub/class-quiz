@@ -131,6 +131,8 @@
   .sdots span { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.15); }
   .sdots .y { background:#1f9d55; } .sdots .x { background:#f4a261; color:#3b2412; }
   #nm button.v { background:#e8ecf3; color:var(--ink); font-size:16px; font-weight:400; }
+  #nm button.d2 { background:#7c3aed; font-size:17px; }
+  #nm .lb2 { font-size:15px; color:#6b7280; margin-bottom:-8px; }
   /* שאלת חידוד של תלמיד (Q.chid) – בעמוד ההסבר */
   .box.chid { background:#f3efff; border-inline-start:8px solid #7c3aed; }
   .box.chid h3 { color:#6d28d9; font-size:1em; }
@@ -196,13 +198,18 @@ const WEB = !W && !!CLS && window.parent === window && params.get("view") !== "1
 let webName = WEB ? (ls("cq:name") || "") : "", webId = WEB ? (ls("cq:wid") || "") : "";
 const newId = () => { webId = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join(""); ls("cq:wid", webId); };
 if (WEB && !/^[0-9a-f]{16}$/.test(webId)) newId();
+// 👥 שניים במחשב גם בלי התוכנה (13.12.2026, בקשת המשתמש): שם ומזהה של התלמיד השני (יושב מימין, מקשים 7 8 9 0)
+let webName2 = WEB ? (ls("cq:name2") || "") : "", webId2 = WEB ? (ls("cq:wid2") || "") : "";
+const newId2 = () => { webId2 = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join(""); ls("cq:wid2", webId2); };
+if (WEB && webName2 && !/^[0-9a-f]{16}$/.test(webId2)) newId2();
 let failNote = false, SOLO = null;   // SOLO – תרגול לבד, ראו soloRender
 let STUDENT = !!W || (WEB && !!webName);
 let pg = 0, locked = STUDENT || WEB, L = {}, mine = {}, run = "", lastHtml = "";
 // 👥 שניים במחשב (12.12.2026, תוכנה 61): התוכנה שולחת live.p1 / live.p2 = שמות שני התלמידים. השמאלי (p1, קרוב ל-1 2 3 4 במקלדת) עונה במקשים 1 2 3 4,
 // הימני (p2) במקשים 7 8 9 0 (הפוך עד 13.12, תיקון המשתמש). הסרגל מוצג משמאל לימין: p1 בשמאל. עונים רק במקלדת, והבחירה לא מסומנת על המסך (השני לא רואה) – רק "ענה". mine2 = התשובות של השני.
 let mine2 = {};
-const DUO = () => !!(W && L.p2);
+const DUO = () => !!(W ? L.p2 : WEB && STUDENT && webName2);
+const P1 = () => W ? L.p1 : webName, P2 = () => W ? L.p2 : webName2;   // שמות שני התלמידים (בתוכנה – מהתוכנה, בדפדפן – מחלון השם)
 if (locked) document.body.classList.add("lock");
 const $ = id => document.getElementById(id);
 // שעון לשאלה: sec בשאלה או בחידון. מתחיל כשהמכשיר מגיע לעמוד התשובות של השאלה (המורה מדפדף לכולם יחד).
@@ -230,7 +237,7 @@ function loadMine() { try { mine = JSON.parse(localStorage.getItem("cq:" + CQ.id
 function saveMine() { try { localStorage.setItem("cq:" + CQ.id + ":" + run, JSON.stringify(mine)); localStorage.setItem("cq:" + CQ.id + ":" + run + ":2", JSON.stringify(mine2)); } catch (e) {} }
 // שורת שני השחקנים. mode: "keys" (פתיחה: מי עונה באילו מקשים) / "ans" (מי כבר ענה) / "res" (מי צדק) / "end" (כמה נכונות לכל אחד)
 function duoBar(q, mode) {
-  const nm = [L.p1 || "שְׂמֹאל", L.p2 || "יָמִין"], M = [mine, mine2], keys = ["1 2 3 4", "7 8 9 0"];
+  const nm = [P1() || "שְׂמֹאל", P2() || "יָמִין"], M = [mine, mine2], keys = ["1 2 3 4", "7 8 9 0"];
   return `<div class="duo">` + [0, 1].map(i => {
     const a = q >= 0 ? M[i][q] : null; let c = "d", t = "";
     if (mode === "ans") { if (a != null) c += " ok"; t = a != null ? " ✓ עָנָה" : q >= 0 && timeUp(q) ? " ⏰ הַזְּמַן נִגְמַר" : " …"; }
@@ -244,7 +251,7 @@ function whoHtml(answeredMode) {
   const w = Array.isArray(L.who) ? L.who.slice() : [];
   if (!w.length) return "";
   // 👥 שניים במחשב: בשורה העליונה כל אחד בצד שבו הוא יושב – השני (ימין, 7890) לפניו, כי הדף מימין לשמאל (13.12, בקשת המשתמש)
-  if (DUO()) { const i = w.findIndex((x, j) => j + 1 < w.length && x[0] === L.p1 && w[j + 1][0] === L.p2); if (i >= 0) w.splice(i, 2, w[i + 1], w[i]); }
+  if (DUO()) { const i = w.findIndex((x, j) => j + 1 < w.length && x[0] === P1() && w[j + 1][0] === P2()); if (i >= 0) w.splice(i, 2, w[i + 1], w[i]); }
   const n = w.filter(x => x[1]).length;
   return `<span class="c n">${answeredMode ? `ענו ${n} מתוך ${w.length}` : `מחוברים: ${w.length}`}</span>` +
     w.map(x => `<span class="c${answeredMode && x[1] ? " ok" : ""}">${answeredMode ? `<i class="mk">${x[1] ? "✓" : "…"}</i>` : ""}${esc(x[0])}</span>`).join("");
@@ -560,14 +567,35 @@ function askName() {
   const d = document.createElement("div");
   d.id = "nm";
   d.innerHTML = `<form><b style="font-size:22px">🎯 ${esc(CQ.title)}</b><span>כִּתְבוּ אֶת הַשֵּׁם שֶׁלָּכֶם כְּדֵי לַעֲנוֹת</span>
-    <input maxlength="30" placeholder="שֵׁם פְּרָטִי וּמִשְׁפָּחָה" required><button>✓ כְּנִיסָה לַחִידוֹן</button>
+    <span class="lb2 hidden" id="nmL1">יוֹשֵׁב מִשְּׂמֹאל – עוֹנֶה בַּמַּקָּשִׁים 1 2 3 4</span>
+    <input maxlength="30" placeholder="שֵׁם פְּרָטִי וּמִשְׁפָּחָה" required id="nmA">
+    <span class="lb2 hidden" id="nmL2">יוֹשֵׁב מִיָּמִין – עוֹנֶה בַּמַּקָּשִׁים 7 8 9 0</span>
+    <input maxlength="30" placeholder="הַשֵּׁם שֶׁל הַשֵּׁנִי" class="hidden" id="nmB">
+    <button>✓ כְּנִיסָה לַחִידוֹן</button>
+    <button type="button" class="d2" id="nmDuo">👥 שְׁנַיִם בְּמַחְשֵׁב אֶחָד</button>
     <button type="button" class="v">👁 רַק צְפִיָּה (מְקַרֵן), בְּלִי לַעֲנוֹת</button></form>`;
   document.body.appendChild(d);
+  // שניים במחשב עונים במקלדת – במכשיר מגע בלבד (טאבלט, טלפון) אין טעם להציע
+  const touchOnly = matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
+  let duo = false;
+  const duoBtn = d.querySelector("#nmDuo");
+  if (touchOnly) duoBtn.remove();
+  else duoBtn.onclick = () => {
+    duo = !duo;
+    ["nmL1", "nmL2", "nmB"].forEach(id => d.querySelector("#" + id).classList.toggle("hidden", !duo));
+    d.querySelector("#nmB").required = duo;
+    duoBtn.textContent = duo ? "👤 רַק תַּלְמִיד אֶחָד" : "👥 שְׁנַיִם בְּמַחְשֵׁב אֶחָד";
+    (duo ? d.querySelector("#nmB") : d.querySelector("#nmA")).focus();
+  };
   d.querySelector("form").onsubmit = e => {
     e.preventDefault();
-    const n = d.querySelector("input").value.replace(/\s+/g, " ").trim();
-    if (!n) return;
-    webName = n; ls("cq:name", n); STUDENT = true; document.body.classList.add("student"); d.remove(); nameBar(); lastHtml = ""; render();
+    const clean = x => x.value.replace(/\s+/g, " ").trim();
+    const n = clean(d.querySelector("#nmA")), n2 = duo ? clean(d.querySelector("#nmB")) : "";
+    if (!n || (duo && !n2)) return;
+    webName = n; ls("cq:name", n);
+    webName2 = n2; ls("cq:name2", n2 || null);
+    if (n2) newId2();
+    STUDENT = true; document.body.classList.add("student"); d.remove(); nameBar(); lastHtml = ""; render();
   };
   d.querySelector(".v").onclick = () => { ls("cq:view", "1"); d.remove(); };
 }
@@ -576,8 +604,8 @@ if (WEB && !STUDENT) askName(); else nameBar();
 function nameBar() {
   if (!WEB || !STUDENT || $("chg")) return;
   const a = document.createElement("button");
-  a.id = "chg"; a.textContent = "👤 " + webName + " · לֹא אֲנִי?";
-  a.onclick = () => { ls("cq:name", null); webName = ""; newId(); mine = {}; STUDENT = false; document.body.classList.remove("student"); a.remove(); lastHtml = ""; render(); askName(); };
+  a.id = "chg"; a.textContent = webName2 ? "👥 " + webName + " + " + webName2 + " · לֹא אֲנַחְנוּ?" : "👤 " + webName + " · לֹא אֲנִי?";
+  a.onclick = () => { ls("cq:name", null); ls("cq:name2", null); webName = webName2 = ""; newId(); mine = {}; mine2 = {}; STUDENT = false; document.body.classList.remove("student"); a.remove(); lastHtml = ""; render(); askName(); };
   $("top").appendChild(a);
 }
 function go(i) { i = Math.max(0, Math.min(PAGES - 1, +i || 0)); if (SOLO) { pg = i; return; } if (i !== pg) { pg = i; pgAt = Date.now(); againNote = false; render(); } }   // בתרגול: זוכרים את עמוד המורה, לא מציגים
@@ -732,8 +760,13 @@ document.addEventListener("keydown", e => {
   if (k >= CQ.qs[w.q].o.length) return;
   e.preventDefault();
   if (Date.now() - pgAt < 500) return;         // מקש שכוון לעמוד הקודם
+  if (!W && !run) return;                       // בלי התוכנה: עוד לא הגיעו הנתונים מהכיתה
   (p === 2 ? mine2 : mine)[w.q] = k; saveMine(); sfx("pop"); render();
-  try { W.postMessage(JSON.stringify({ kk: "cq", id: CQ.id, q: w.q, a: k, p })); } catch (x) {}
+  if (W) { try { W.postMessage(JSON.stringify({ kk: "cq", id: CQ.id, q: w.q, a: k, p })); } catch (x) {} return; }
+  // בלי התוכנה: כל אחד מהשניים נכתב לכיתה בשם ובמזהה שלו
+  const q = w.q, M = p === 2 ? mine2 : mine;
+  fetch(`${DB}/classes/${CLS}/cqa/${run}/${q}/${p === 2 ? webId2 : webId}.json`, { method: "PUT", body: JSON.stringify({ a: k, s: (p === 2 ? webName2 : webName).slice(0, 30), ts: { ".sv": "timestamp" } }) })
+    .then(r => { if (!r.ok) throw 0; }).catch(() => { if (M[q] === k) { delete M[q]; saveMine(); failNote = true; lastHtml = ""; render(); } });
 });
 window.KolBook = { n: PAGES, cur: () => pg, go, lock: b => { locked = !!b; document.body.classList.toggle("lock", locked); }, locked: () => locked };
 window.KolQuiz = {
