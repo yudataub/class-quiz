@@ -164,6 +164,14 @@
   .peer .pb button.on { background:var(--ok); border-color:var(--ok); }
   .peer .pb button.no.on { background:var(--bad); border-color:var(--bad); }
   .peer .pv { margin-top:6px; font-weight:700; }
+  .peer .pr.cur { outline:4px solid #ffe08a; outline-offset:2px; }
+  .peer2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; direction:ltr; max-width:1300px; margin:0 auto; }
+  .peer2 .pcol { direction:rtl; background:rgba(0,0,0,.12); border-radius:16px; padding:10px; max-height:calc(100vh - 230px); overflow:auto; }
+  .peer2 .ph { font-size:24px; font-weight:800; text-align:center; }
+  .peer2 .keys { text-align:center; font-size:16px; margin:4px 0; }
+  .peer2 .peer { max-width:none; }
+  .peer2 .big { font-size:clamp(18px,2vw,26px); }
+  .pts { margin:10px auto; width:fit-content; padding:8px 20px; border-radius:999px; background:linear-gradient(90deg,#fde047,#f59e0b); color:#2a1b00; font-size:clamp(18px,2.2vw,28px); font-weight:700; }
   .solo-go:disabled { opacity:.5; cursor:default; }
 </style>
 <meta property="og:title" content="כֹּהֵן מְשׁוּחַ מִלְחָמָה – חידון כיתתי">
@@ -236,13 +244,20 @@ function loadMine() { try { mine = JSON.parse(localStorage.getItem("cq:" + CQ.id
   try { mine2 = JSON.parse(localStorage.getItem("cq:" + CQ.id + ":" + run + ":2") || "{}") || {}; } catch (e) { mine2 = {}; } }
 function saveMine() { try { localStorage.setItem("cq:" + CQ.id + ":" + run, JSON.stringify(mine)); localStorage.setItem("cq:" + CQ.id + ":" + run + ":2", JSON.stringify(mine2)); } catch (e) {} }
 // שורת שני השחקנים. mode: "keys" (פתיחה: מי עונה באילו מקשים) / "ans" (מי כבר ענה) / "res" (מי צדק) / "end" (כמה נכונות לכל אחד)
+// ⭐ נקודות חומש דברים (14.12.2026): הלוח שולח בסיכום sum.pts = { מזהה העונה: [נקודות בחידון, סה"כ] }.
+// מזהה: בתוכנה – המחשב (L.me), והשני במחשב – אותו מזהה עם הביט ההפוך (כמו Id2 בתוכנה); בדפדפן – webId / webId2.
+const ID1 = () => W ? (L.me || "") : webId;
+const ID2 = () => W ? (L.me ? (parseInt(L.me[0], 16) ^ 8).toString(16) + L.me.slice(1) : "") : webId2;
+const ptsOf = id => { const P = (L.sum && L.sum.pts) || {}; return id && Array.isArray(P[id]) ? P[id] : null; };
+// x[0] = כמה נוספו עכשיו (בחידון שכבר עשו – רק השיפור), x[1] = הסכום
+const ptsLine = x => x ? `<div class="pts">⭐ ${+x[0] ? `+${+x[0]} נְקֻדּוֹת בַּחִידוֹן הַזֶּה · ` : ""}סַךְ הַכֹּל <b>${+x[1]}</b> נְקֻדּוֹת בְּחֻמַּשׁ דְּבָרִים</div>` : "";
 function duoBar(q, mode) {
   const nm = [P1() || "שְׂמֹאל", P2() || "יָמִין"], M = [mine, mine2], keys = ["1 2 3 4", "7 8 9 0"];
   return `<div class="duo">` + [0, 1].map(i => {
     const a = q >= 0 ? M[i][q] : null; let c = "d", t = "";
     if (mode === "ans") { if (a != null) c += " ok"; t = a != null ? " ✓ עָנָה" : q >= 0 && timeUp(q) ? " ⏰ הַזְּמַן נִגְמַר" : " …"; }
     else if (mode === "res") { const ok = a === CQ.qs[q].c; c += a == null ? "" : ok ? " ok" : " bad"; t = a == null ? " – לֹא עָנָה" : ok ? " ✔ צָדַק" : " ✘ טָעָה"; }
-    else if (mode === "end") t = ": " + CQ.qs.filter((Q, j) => M[i][j] === Q.c).length + " מִתּוֹךְ " + N + " 💛";
+    else if (mode === "end") { const x = ptsOf(i ? ID2() : ID1()); t = ": " + CQ.qs.filter((Q, j) => M[i][j] === Q.c).length + " מִתּוֹךְ " + N + " 💛" + (x ? ` · ⭐ ${x[1]} נְקֻדּוֹת` : ""); }
     return `<span class="${c}">${esc(nm[i])}${mode === "ans" || mode === "keys" ? `<kbd>${keys[i]}</kbd>` : ""}${t}</span>`;
   }).join("") + `</div>`;
 }
@@ -486,7 +501,8 @@ function render() {
     const S = L.sum || {}, right = CQ.qs.filter((Q, i) => mine[i] === Q.c).length, ans = Object.keys(mine).length;
     h = `<div class="big">🏁 סִיּוּם הַחִידוֹן</div>` +
       (S.p != null ? `<div class="pct">${+S.p}%</div><div class="note">תְּשׁוּבוֹת נְכוֹנוֹת שֶׁל כָּל הַכִּתָּה</div>` : "") +
-      (STUDENT && DUO() ? duoBar(-1, "end") : STUDENT && ans ? `<div class="me">עָנִיתָ נָכוֹן עַל ${right} מִתּוֹךְ ${N} 💛</div>` : "");
+      (STUDENT && DUO() ? duoBar(-1, "end") : STUDENT && ans ? `<div class="me">עָנִיתָ נָכוֹן עַל ${right} מִתּוֹךְ ${N} 💛</div>` : "") +
+      (STUDENT && !DUO() ? ptsLine(ptsOf(ID1())) : "");
     const pod = Array.isArray(S.pod) ? S.pod : [];
     if (CQ.pod && pod.length) h += `<div class="pod">${[1, 0, 2].filter(i => pod[i]).map(i => `<div class="p${i + 1}">${["🥇", "🥈", "🥉"][i]}<br>${esc(pod[i][0])}<small>${+pod[i][1]} מִתּוֹךְ ${N}</small></div>`).join("")}</div>`;
     if (Array.isArray(S.aw) && S.aw.length) h += `<div class="aw">${S.aw.map(a => `<div>${esc(a[0])} <b>${esc(a[1])}</b>${a[2] ? `<small>${esc(a[2])}</small>` : ""}</div>`).join("")}</div>`;
@@ -595,17 +611,27 @@ function askName() {
     webName = n; ls("cq:name", n);
     webName2 = n2; ls("cq:name2", n2 || null);
     if (n2) newId2();
-    STUDENT = true; document.body.classList.add("student"); d.remove(); nameBar(); lastHtml = ""; render();
+    STUDENT = true; document.body.classList.add("student"); d.remove(); nameBar(); lastHtml = ""; render(); webHere();
   };
   d.querySelector(".v").onclick = () => { ls("cq:view", "1"); d.remove(); };
 }
 if (WEB && !STUDENT) askName(); else nameBar();
+// ✋ "אני כאן" (14.12.2026): תלמיד מהדפדפן אינו בנוכחות של התוכנה, ולכן המעבר האוטומטי ("כולם ענו") לא חיכה לו –
+// ובכיתה שכולה בדפדפן לא עבר בכלל. עכשיו הדף כותב כל דקה cqa/<ריצה>/99/<מזהה> = { a: 0, s: שם } (שאלה 99 = "מחובר"),
+// והלוח סופר אותו כמחובר כל עוד הסימן מ-2.5 הדקות האחרונות. ביציאה / "לא אני?" – a: 5 = יצא. (אותם כללי Firebase של התשובות.)
+function webHere(a) {
+  if (!WEB || !run || Date.now() - +run > 6 * 3600000) return;   // חידון ישן (הדף נשאר פתוח) – לא כותבים אליו
+  const ppl = a === 5 ? [[webId, webName], [webId2, webName2]] : STUDENT ? [[webId, webName]].concat(webName2 ? [[webId2, webName2]] : []) : [];
+  ppl.forEach(([id, n]) => { if (/^[0-9a-f]{16}$/.test(id || "") && n)
+    fetch(`${DB}/classes/${CLS}/cqa/${run}/99/${id}.json`, { method: "PUT", keepalive: a === 5, body: JSON.stringify({ a: a || 0, s: String(n).slice(0, 30), ts: { ".sv": "timestamp" } }) }).catch(() => {}); });
+}
+if (WEB) { setInterval(() => webHere(), 60000); addEventListener("pagehide", () => webHere(5)); addEventListener("pageshow", e => { if (e.persisted) webHere(); }); }
 // "לא אני?" – טאבלט משותף: שם חדש ומזהה חדש
 function nameBar() {
   if (!WEB || !STUDENT || $("chg")) return;
   const a = document.createElement("button");
   a.id = "chg"; a.textContent = webName2 ? "👥 " + webName + " + " + webName2 + " · לֹא אֲנַחְנוּ?" : "👤 " + webName + " · לֹא אֲנִי?";
-  a.onclick = () => { ls("cq:name", null); ls("cq:name2", null); webName = webName2 = ""; newId(); mine = {}; mine2 = {}; STUDENT = false; document.body.classList.remove("student"); a.remove(); lastHtml = ""; render(); askName(); };
+  a.onclick = () => { webHere(5); ls("cq:name", null); ls("cq:name2", null); webName = webName2 = ""; newId(); mine = {}; mine2 = {}; STUDENT = false; document.body.classList.remove("student"); a.remove(); lastHtml = ""; render(); askName(); };
   $("top").appendChild(a);
 }
 function go(i) { i = Math.max(0, Math.min(PAGES - 1, +i || 0)); if (SOLO) { pg = i; return; } if (i !== pg) { pg = i; pgAt = Date.now(); againNote = false; render(); } }   // בתרגול: זוכרים את עמוד המורה, לא מציגים
@@ -649,27 +675,67 @@ function soloRender() {
 // ואז "בדיקה" מראה איפה צדק. הלוח שולח L.pr = דפי תשובות מעורבבים ("02-1…": ספרת התשובה או "-" כשלא ענה).
 // הדף מוצא את הדף הכי דומה לתשובות שלו (בשוויון – הגרלה) ובודק את הדף שאחריו, כך שאף אחד לא בודק את עצמו.
 // מי שלא ענה בכלל (מכשיר חדש) מקבל דף בהגרלה. הדף שנבחר והסימונים נשמרים בדפדפן, כדי שטעינה מחדש לא תחליף דף.
-const PR = { k: "", s: null, m: {}, done: false, same: false };
-function prLoad() {
-  const k = "cq:pr:" + CQ.id + ":" + run;
-  if (PR.k === k) return;
+// 👥 שניים במחשב (14.12.2026, בקשת המשתמש): כל אחד מקבל דף משלו (PRS[1] – השמאלי, PRS[2] – הימני), שני טורים זה ליד זה,
+// ומסמנים במקלדת כמו בתשובות: שמאל 1 ✓ נכון, 2 ✗ לא נכון, 3 ↶ חזרה, 4 סיימתי; ימין 7 8 9 0. לא מקבלים את הדף של השותף.
+const prNew = () => ({ k: "", s: null, m: {}, done: false, same: false, cur: null });
+const PRS = { 1: prNew(), 2: prNew() };
+let PR = PRS[1];
+function prLoad(p) {
+  const P = PRS[p || 1], k = "cq:pr:" + CQ.id + ":" + run + (p === 2 ? ":2" : "");
+  if (P.k === k) return P;
   let o = null; try { o = JSON.parse(ls(k) || "null"); } catch (e) {}
-  PR.k = k; PR.same = false; PR.s = o && typeof o.s === "string" && o.s.length === N ? o.s : null; PR.m = (o && o.m) || {}; PR.done = !!(o && o.done);
+  P.k = k; P.same = false; P.cur = null; P.s = o && typeof o.s === "string" && o.s.length === N ? o.s : null; P.m = (o && o.m) || {}; P.done = !!(o && o.done);
+  return P;
 }
-const prSave = () => ls(PR.k, JSON.stringify({ s: PR.s, m: PR.m, done: PR.done }));
+const prSave = P => ls(P.k, JSON.stringify({ s: P.s, m: P.m, done: P.done }));
 const prList = () => (Array.isArray(L.pr) ? L.pr : []).filter(s => typeof s === "string" && s.length === N && /^[0-3-]+$/.test(s));
+const meStr = M => CQ.qs.map((Q, i) => M[i] != null ? String(M[i]) : "-").join("");
 // דפים זהים מאוחדים (בחידון קל הרבה ענו אותו דבר): הדף שאחרי "הדף שלי" ברשימה בלי כפילויות תמיד שונה מהתשובות שלי.
-// PR.same – כולם ענו בדיוק כמוני, אין מה לבדוק.
-function prPick() {
+// P.same – כולם ענו בדיוק כמוני, אין מה לבדוק. avoid – הדף שהשותף ליד המחשב כבר קיבל (שלא יבדקו את אותו דף).
+function prPick(p, avoid) {
+  const P = PRS[p || 1], M = p === 2 ? mine2 : mine;
   const all = prList(); if (all.length < 2) return null;
   const list = [...new Set(all)], rnd = a => a[Math.floor(Math.random() * a.length)];
-  if (!Object.keys(mine).length) return rnd(list);
-  const me = CQ.qs.map((Q, i) => mine[i] != null ? String(mine[i]) : "-").join("");
-  if (list.length < 2) { if (list[0] === me) PR.same = true; return list[0] === me ? null : list[0]; }
+  const other = DUO() ? meStr(p === 2 ? mine : mine2) : null;   // התשובות של השותף – לא בודקים את הדף שלו
+  const bad = s => s === other || (avoid && s === avoid);
+  if (!Object.keys(M).length) { const c = list.filter(s => !bad(s)); return rnd(c.length ? c : list); }
+  const me = meStr(M);
+  if (list.length < 2) { if (list[0] === me) P.same = true; return list[0] === me ? null : list[0]; }
   const sc = list.map(s => [...s].reduce((a, c, i) => a + (c === me[i] ? 1 : 0), 0)), best = Math.max(...sc);
   const i = rnd(sc.map((x, j) => j).filter(j => sc[j] === best));
+  for (let j = 1; j < list.length; j++) { const s = list[(i + j) % list.length]; if (s !== me && !bad(s)) return s; }
   return list[(i + 1) % list.length];
 }
+const prQs = P => CQ.qs.map((Q, i) => i).filter(i => P.s[i] !== "-");
+const prGood = P => prQs(P).filter(i => P.m[i] != null && (P.m[i] === 1) === (+P.s[i] === CQ.qs[i].c)).length;
+function prCur(P) {
+  const qs = prQs(P);
+  if (P.cur != null && P.cur < qs.length) return P.cur;
+  const f = qs.findIndex(q => P.m[q] == null);
+  return f >= 0 ? f : qs.length - 1;
+}
+// הפריטים של דף אחד. p – מי בודק (1/2), kc – עם סמן של המקלדת (בשניים במחשב)
+function prItems(P, p, kc) {
+  const qs = prQs(P), cur = kc && !P.done ? qs[prCur(P)] : -1;
+  let h = "";
+  CQ.qs.forEach((Q, i) => {
+    const a = P.s[i];
+    if (a === "-") { h += `<div class="pr dim"><div class="pq"><b>${i + 1}.</b> ${rich(Q.t)}</div><div class="pa">— לֹא עָנָה עַל הַשְּׁאֵלָה הַזֹּאת</div></div>`; return; }
+    const k = +a, ok = k === Q.c, m = P.m[i], good = m != null && (m === 1) === ok;
+    h += `<div class="pr${P.done ? (good ? " y" : " x") : ""}${i === cur ? " cur" : ""}"><div class="pq"><b>${i + 1}.</b> ${rich(Q.t)}</div>` +
+      `<div class="pa">הוּא עָנָה: <span class="l">${LET[k]}</span> ${esc(Q.o[k])}</div>` +
+      (P.done ? `<div class="pv">${m == null ? "לֹא סִמַּנְתָּ" : good ? "✔ צָדַקְתָּ" : "✘ לֹא הַפַּעַם"} – הַתְּשׁוּבָה ${ok ? "נְכוֹנָה" : `לֹא נְכוֹנָה. הַנְּכוֹנָה: <span class="l">${LET[Q.c]}</span> ${esc(Q.o[Q.c])}`}</div>`
+        : `<div class="pb"><button class="${m === 1 ? "on" : ""}" data-pm="${p}:${i}:1">✓ נָכוֹן</button><button class="no${m === 0 ? " on" : ""}" data-pm="${p}:${i}:0">✗ לֹא נָכוֹן</button></div>`) + `</div>`;
+  });
+  return h;
+}
+function prResult(P) {
+  const qs = prQs(P), good = prGood(P), right = qs.filter(i => +P.s[i] === CQ.qs[i].c).length;
+  const pc = good * 100 / (qs.length || 1);   // מחמאה לפי הציון (30.11.2026)
+  return `<div class="big">${pc === 100 ? "🏆 עֵין שֶׁל בַּלָּשׁ! זִהִיתָ הַכֹּל נָכוֹן" : pc >= 75 ? "🌟 בּוֹדֵק מְצֻיָּן!" : pc >= 50 ? "👍 בְּדִיקָה טוֹבָה!" : "💪 כִּמְעַט! כְּדַאי לַעֲבֹר שׁוּב עַל הַהֶסְבֵּרִים"}</div>` +
+    `<div class="me">זִהִיתָ נָכוֹן ${good} מִתּוֹךְ ${qs.length}</div><div class="note">הַתַּלְמִיד שֶׁבָּדַקְתָּ עָנָה נָכוֹן עַל ${right} מִתּוֹךְ ${qs.length}</div>`;
+}
+const prWait = P => P.same ? "כׇּל הַכִּתָּה עָנְתָה בְּדִיּוּק כָּמוֹךָ – אֵין מָה לִבְדֹּק 🎉" : Array.isArray(L.pr) ? "אֵין מַסְפִּיק תַּלְמִידִים שֶׁעָנוּ – הַפַּעַם אֵין בְּדִיקַת חָבֵר" : "⏳ מְחַלְּקִים אֶת דַּפֵּי הַתְּשׁוּבוֹת…";
 function peerHtml() {
   let h = `<div class="big">🔍 בְּדִיקַת חָבֵר</div>`;
   if (!STUDENT) {
@@ -678,42 +744,69 @@ function peerHtml() {
       (n ? `<div class="note">${n} דַּפֵּי תְּשׁוּבוֹת חֻלְּקוּ</div>` : "");
   }
   if (!run) return h + `<div class="wait">⏳ רֶגַע…</div>`;
-  prLoad();
-  if (!PR.s) { PR.s = prPick(); if (PR.s) prSave(); }
-  if (!PR.s && PR.same) return h + `<div class="me">כׇּל הַכִּתָּה עָנְתָה בְּדִיּוּק כָּמוֹךָ – אֵין מָה לִבְדֹּק 🎉</div>`;
-  if (!PR.s) return h + `<div class="wait">${Array.isArray(L.pr) ? "אֵין מַסְפִּיק תַּלְמִידִים שֶׁעָנוּ – הַפַּעַם אֵין בְּדִיקַת חָבֵר" : "⏳ מְחַלְּקִים אֶת דַּפֵּי הַתְּשׁוּבוֹת…"}</div>`;
-  const qs = CQ.qs.map((Q, i) => i).filter(i => PR.s[i] !== "-"), marked = qs.filter(i => PR.m[i] != null).length;
-  h += `<div class="note">${PR.done ? "הִנֵּה אֵיפֹה צָדַקְתָּ:" : "קִבַּלְתָּ אֶת הַתְּשׁוּבוֹת שֶׁל תַּלְמִיד אַחֵר מֵהַכִּתָּה (בְּלִי שֵׁם).<br>סַמֵּן לְיַד כׇּל תְּשׁוּבָה: <b>✓ נָכוֹן</b> אוֹ <b>✗ לֹא נָכוֹן</b>."}</div><div class="peer">`;
-  CQ.qs.forEach((Q, i) => {
-    const a = PR.s[i];
-    if (a === "-") { h += `<div class="pr dim"><div class="pq"><b>${i + 1}.</b> ${rich(Q.t)}</div><div class="pa">— לֹא עָנָה עַל הַשְּׁאֵלָה הַזֹּאת</div></div>`; return; }
-    const k = +a, ok = k === Q.c, m = PR.m[i], good = m != null && (m === 1) === ok;
-    h += `<div class="pr${PR.done ? (good ? " y" : " x") : ""}"><div class="pq"><b>${i + 1}.</b> ${rich(Q.t)}</div>` +
-      `<div class="pa">הוּא עָנָה: <span class="l">${LET[k]}</span> ${esc(Q.o[k])}</div>` +
-      (PR.done ? `<div class="pv">${m == null ? "לֹא סִמַּנְתָּ" : good ? "✔ צָדַקְתָּ" : "✘ לֹא הַפַּעַם"} – הַתְּשׁוּבָה ${ok ? "נְכוֹנָה" : `לֹא נְכוֹנָה. הַנְּכוֹנָה: <span class="l">${LET[Q.c]}</span> ${esc(Q.o[Q.c])}`}</div>`
-        : `<div class="pb"><button class="${m === 1 ? "on" : ""}" data-pm="${i}:1">✓ נָכוֹן</button><button class="no${m === 0 ? " on" : ""}" data-pm="${i}:0">✗ לֹא נָכוֹן</button></div>`) + `</div>`;
-  });
-  h += `</div>`;
+  if (DUO()) return h + peerDuoHtml();
+  PR = prLoad(1);
+  if (!PR.s) { PR.s = prPick(1); if (PR.s) prSave(PR); }
+  if (!PR.s && PR.same) return h + `<div class="me">${prWait(PR)}</div>`;
+  if (!PR.s) return h + `<div class="wait">${prWait(PR)}</div>`;
+  const qs = prQs(PR), marked = qs.filter(i => PR.m[i] != null).length;
+  h += `<div class="note">${PR.done ? "הִנֵּה אֵיפֹה צָדַקְתָּ:" : "קִבַּלְתָּ אֶת הַתְּשׁוּבוֹת שֶׁל תַּלְמִיד אַחֵר מֵהַכִּתָּה (בְּלִי שֵׁם).<br>סַמֵּן לְיַד כׇּל תְּשׁוּבָה: <b>✓ נָכוֹן</b> אוֹ <b>✗ לֹא נָכוֹן</b>."}</div><div class="peer">` + prItems(PR, 1, false) + `</div>`;
   if (!PR.done) h += `<div class="note">סִמַּנְתָּ ${marked} מִתּוֹךְ ${qs.length}</div><button class="solo-go" data-pchk="1"${marked < qs.length ? " disabled" : ""}>✔ סִיַּמְתִּי – בְּדִיקָה</button>`;
-  else {
-    const good = qs.filter(i => PR.m[i] != null && (PR.m[i] === 1) === (+PR.s[i] === CQ.qs[i].c)).length, right = qs.filter(i => +PR.s[i] === CQ.qs[i].c).length;
-    const pc = good * 100 / (qs.length || 1);   // מחמאה לפי הציון (30.11.2026)
-    h += `<div class="big">${pc === 100 ? "🏆 עֵין שֶׁל בַּלָּשׁ! זִהִיתָ הַכֹּל נָכוֹן" : pc >= 75 ? "🌟 בּוֹדֵק מְצֻיָּן!" : pc >= 50 ? "👍 בְּדִיקָה טוֹבָה!" : "💪 כִּמְעַט! כְּדַאי לַעֲבֹר שׁוּב עַל הַהֶסְבֵּרִים"}</div>` +
-      `<div class="me">זִהִיתָ נָכוֹן ${good} מִתּוֹךְ ${qs.length}</div><div class="note">הַתַּלְמִיד שֶׁבָּדַקְתָּ עָנָה נָכוֹן עַל ${right} מִתּוֹךְ ${qs.length}</div>`;
-  }
+  else h += prResult(PR);
   return h;
 }
+// שני טורים: השמאלי (1 2 3 4) משמאל והימני (7 8 9 0) מימין – כל אחד מול הצד שבו הוא יושב
+function peerDuoHtml() {
+  const A = prLoad(1), B = prLoad(2);
+  if (!A.s) { A.s = prPick(1, B.s); if (A.s) prSave(A); }
+  if (!B.s) { B.s = prPick(2, A.s); if (B.s) prSave(B); }
+  let h = `<div class="note">כׇּל אֶחָד קִבֵּל דַּף תְּשׁוּבוֹת שֶׁל תַּלְמִיד אַחֵר מֵהַכִּתָּה (בְּלִי שֵׁם) וּמְסַמֵּן בַּמִּקְלֶדֶת אוֹ בַּלְּחִיצָה: <b>✓ נָכוֹן</b> אוֹ <b>✗ לֹא נָכוֹן</b>.</div><div class="peer2">`;
+  [1, 2].forEach(p => {
+    const P = PRS[p], nm = (p === 2 ? P2() : P1()) || (p === 2 ? "יָמִין" : "שְׂמֹאל"), K = p === 2 ? "7890" : "1234";
+    h += `<div class="pcol"><div class="ph">${esc(nm)}</div>`;
+    if (!P.s) { h += `<div class="wait">${prWait(P)}</div></div>`; return; }
+    const qs = prQs(P), marked = qs.filter(i => P.m[i] != null).length;
+    if (!P.done) h += `<div class="keys"><kbd>${K[0]}</kbd> ✓ נָכוֹן · <kbd>${K[1]}</kbd> ✗ לֹא נָכוֹן · <kbd>${K[2]}</kbd> ↶ חֲזָרָה</div>`;
+    else h += prResult(P);
+    h += `<div class="peer">` + prItems(P, p, true) + `</div>`;
+    if (!P.done) h += `<div class="note">סִמַּנְתָּ ${marked} מִתּוֹךְ ${qs.length}${marked === qs.length ? ` – לַסִּיּוּם: <kbd>${K[3]}</kbd>` : ""}</div><button class="solo-go" data-pchk="${p}"${marked < qs.length ? " disabled" : ""}>✔ סִיַּמְתִּי – בְּדִיקָה</button>`;
+    h += `</div>`;
+  });
+  return h + `</div>`;
+}
+function prFinish(P) {
+  const qs = prQs(P);
+  if (!P.s || P.done || qs.some(i => P.m[i] == null)) return false;
+  P.done = true; prSave(P);
+  sfx("win", Math.round(prGood(P) * 100 / (qs.length || 1)));
+  return true;
+}
+// מקש של אחד השניים בעמוד בדיקת החבר. k = 0 ✓, 1 ✗, 2 חזרה, 3 סיימתי
+function prKey(p, k) {
+  const P = PRS[p];
+  if (!run || !P.s || P.done) return;
+  const qs = prQs(P); if (!qs.length) return;
+  const c = prCur(P);
+  if (k === 0 || k === 1) {
+    P.m[qs[c]] = k === 0 ? 1 : 0; prSave(P); sfx("pop");
+    let nx = qs.findIndex((q, j) => j > c && P.m[q] == null);
+    if (nx < 0) nx = qs.findIndex(q => P.m[q] == null);
+    P.cur = nx >= 0 ? nx : c;
+  } else if (k === 2) P.cur = Math.max(0, c - 1);
+  else if (k === 3) { if (!prFinish(P)) return; }
+  lastHtml = ""; render();
+  document.querySelectorAll(".pcol .pr.cur").forEach(el => { try { el.scrollIntoView({ block: "nearest" }); } catch (e) {} });
+}
 $("stage").addEventListener("click", e => {
-  if (SOLO || !where(pg).peer || !PR.s || PR.done) return;
+  if (SOLO || !where(pg).peer) return;
   const b = e.target.closest("[data-pm]");
-  if (b) { const [q, v] = b.dataset.pm.split(":").map(Number); PR.m[q] = v; prSave(); sfx("pop"); render(); return; }
-  if (e.target.closest("[data-pchk]")) {
-    const qs = CQ.qs.map((Q, i) => i).filter(i => PR.s[i] !== "-");
-    if (qs.some(i => PR.m[i] == null)) return;
-    PR.done = true; prSave();
-    sfx("win", Math.round(qs.filter(i => (PR.m[i] === 1) === (+PR.s[i] === CQ.qs[i].c)).length * 100 / (qs.length || 1)));
-    render(); $("stage").scrollTop = 0;
+  if (b) {
+    const [p, q, v] = b.dataset.pm.split(":").map(Number), P = PRS[p];
+    if (!P || !P.s || P.done) return;
+    P.m[q] = v; P.cur = null; prSave(P); sfx("pop"); lastHtml = ""; render(); return;
   }
+  const c = e.target.closest("[data-pchk]");
+  if (c) { const P = PRS[+c.dataset.pchk || 1]; if (prFinish(P)) { lastHtml = ""; render(); if (!DUO()) $("stage").scrollTop = 0; } }
 });
 $("stage").addEventListener("click", e => { const r = e.target.closest("[data-rd]"); if (r) sendRiddle(+r.dataset.rd); });
 $("stage").addEventListener("click", e => {
@@ -749,6 +842,7 @@ document.addEventListener("keydown", e => {
   if (e.key.length !== 1 || (i1 < 0 && i2 < 0)) return;
   const w = where(pg);
   const k = i1 >= 0 ? i1 : i2, p = i1 >= 0 ? 1 : 2;
+  if (w.peer) { e.preventDefault(); prKey(p, k); return; }   // בדיקת חבר: כל אחד מסמן את הדף שלו (14.12.2026)
   // אחרי סוף הזמן המקש לא נקלט – "הזמן נגמר" של אותו תלמיד מהבהב, שלא ייראה כאילו המקלדת לא עובדת (13.12.2026)
   if (w.q != null && w.s === 1 && !cntRev(w.q) && timeUp(w.q)) {
     e.preventDefault();
@@ -775,7 +869,7 @@ window.KolQuiz = {
     const r = String(d.run || "");
     if (r && r !== run) {
       const early = run === "" ? mine : null;   // תשובה שנשלחה לפני שהגיעו הנתונים הראשונים – עוברת לריצה
-      run = r; loadMine();
+      run = r; loadMine(); webHere();
       if (early) { Object.assign(mine, early); saveMine(); }
     }
     if (d.me == null && L.me) d.me = L.me;   // עדכון שלא דרך התוכנה (?class= בקישור המוצמד) – לא שוכחים מי אני
