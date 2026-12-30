@@ -223,7 +223,7 @@ const $ = id => document.getElementById(id);
 // שעון לשאלה: sec בשאלה או בחידון. מתחיל כשהמכשיר מגיע לעמוד התשובות של השאלה (המורה מדפדף לכולם יחד).
 const T0 = {};
 const t0Key = q => "cq:t0:" + CQ.id + ":" + run + ":" + q;
-function startT0(q) { if (T0[q] != null) return; let t = 0; try { t = +sessionStorage.getItem(t0Key(q)) || 0; } catch (e) {} T0[q] = t && t <= Date.now() ? t : Date.now(); try { sessionStorage.setItem(t0Key(q), T0[q]); } catch (e) {} }
+function startT0(q) { if (T0[q] != null) return; let t = 0; try { t = run ? +sessionStorage.getItem(t0Key(q)) || 0 : 0; } catch (e) {} T0[q] = t && t <= Date.now() ? t : Date.now(); try { if (run) sessionStorage.setItem(t0Key(q), T0[q]); } catch (e) {} }
 function resetT0(q) { delete T0[q]; delete wasUp[q]; try { sessionStorage.removeItem(t0Key(q)); } catch (e) {} }
 const secOf = q => +(CQ.qs[q].sec != null ? CQ.qs[q].sec : CQ.sec || 0);
 const left = q => { const s = secOf(q); return !s ? Infinity : T0[q] == null ? s : Math.max(0, s - (Date.now() - T0[q]) / 1000); };
@@ -873,6 +873,15 @@ window.KolQuiz = {
       if (early) { Object.assign(mine, early); saveMine(); }
     }
     if (d.me == null && L.me) d.me = L.me;   // עדכון שלא דרך התוכנה (?class= בקישור המוצמד) – לא שוכחים מי אני
+    // ▶ חידון שנמשך משיעור קודם (30.12.2026): הלוח שולח from = כמה שאלות כבר נעשו, own = { מזהה: "02-1…" } – מה ענה אז מי שיושב כאן עכשיו
+    if (+d.from > 0 && STUDENT) {
+      const was = JSON.stringify([mine, mine2]);
+      [[mine, W ? (d.me || "") : webId], [mine2, W ? (d.me ? (parseInt(d.me[0], 16) ^ 8).toString(16) + d.me.slice(1) : "") : webId2]].forEach(([M, id]) => {
+        const o = String((d.own || {})[id] || "");
+        for (let i = 0; i < Math.min(N, +d.from); i++) { if (/\d/.test(o[i] || "")) M[i] = +o[i]; else delete M[i]; }
+      });
+      if (JSON.stringify([mine, mine2]) !== was) saveMine();
+    }
     L = d; render();
   }
 };
